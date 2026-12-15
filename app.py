@@ -1,6 +1,10 @@
+import logging
 from datetime import datetime, timezone
 
 from flask import Flask, jsonify, render_template_string
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger("azure-flask-webapp")
 
 app = Flask(__name__)
 
@@ -27,6 +31,16 @@ PAGE = """<!doctype html>
   <footer>Woosong University &middot; Python Flask on Azure App Service</footer>
 </body>
 </html>"""
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'"
+    return response
 
 
 @app.route("/")
@@ -62,5 +76,12 @@ def not_found(error):
     return render_template_string(PAGE, title="Not found", body=body), 404
 
 
+@app.errorhandler(500)
+def server_error(error):
+    logger.exception("Unhandled server error: %s", error)
+    body = "<h2>500 - Something went wrong</h2><p>Please try again later.</p>"
+    return render_template_string(PAGE, title="Server error", body=body), 500
+
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run()
