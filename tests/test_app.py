@@ -1,4 +1,5 @@
 import logging
+import re
 
 import pytest
 
@@ -12,6 +13,15 @@ EXPECTED_SECURITY_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'",
 }
+
+
+EXPECTED_ABOUT_CONTENT = (
+    "<h2>About this project</h2>"
+    "<p><b>Project:</b> Deploy a Web App to Azure App Service</p>"
+    "<p><b>Student:</b> Rahman Md Mahbub (202412264)</p>"
+    "<p><b>University:</b> Woosong University</p>"
+    "<p><b>Stack:</b> Python, Flask, Gunicorn, GitHub, Azure App Service (Linux, Free F1)</p>"
+)
 
 
 @pytest.fixture
@@ -29,9 +39,19 @@ def test_home_page(client):
 
 def test_about_page(client):
     response = client.get("/about")
+    page = response.get_data(as_text=True)
     assert response.status_code == 200
-    assert b"About this project" in response.data
-    assert b"Rahman Md Mahbub (202412264)" in response.data
+    assert "About this project" in page
+    assert "Deploy a Web App to Azure App Service" in page
+    assert "Rahman Md Mahbub (202412264)" in page
+    # Exactly one student is listed, so no other student's name can appear.
+    student_lines = re.findall(r"<p><b>Students?:</b>(.*?)</p>", page)
+    assert student_lines == [" Rahman Md Mahbub (202412264)"]
+    # No other nine-digit student ID (starting with 20) appears on the page.
+    assert re.findall(r"\b20\d{7}\b", page) == ["202412264"]
+    # The page content must be exactly this, so no other name can appear anywhere.
+    main = re.search(r"<main>(.*?)</main>", page, re.S).group(1)
+    assert main == EXPECTED_ABOUT_CONTENT
 
 
 def test_health_endpoint(client):
