@@ -2,12 +2,16 @@ import logging
 from datetime import datetime, timezone
 
 from flask import Flask, jsonify, render_template_string
+from markupsafe import Markup
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("azure-flask-webapp")
 
 app = Flask(__name__)
 
+# Page bodies are fixed HTML written in this file and marked safe with Markup().
+# No request data is ever placed in them, and any plain string passed as a
+# template value (such as the title) is escaped by Jinja automatically.
 PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -27,7 +31,7 @@ PAGE = """<!doctype html>
   <header>
     <nav><a href="/">Home</a><a href="/about">About</a><a href="/health">Health</a></nav>
   </header>
-  <main>{{ body|safe }}</main>
+  <main>{{ body }}</main>
   <footer>Woosong University &middot; Python Flask on Azure App Service</footer>
 </body>
 </html>"""
@@ -45,7 +49,7 @@ def add_security_headers(response):
 
 @app.route("/")
 def home():
-    body = (
+    body = Markup(
         "<h1>Welcome to My Azure Web App</h1>"
         "<p>This Python Flask application is deployed on Microsoft Azure App Service "
         "and served in production by Gunicorn.</p>"
@@ -55,11 +59,11 @@ def home():
 
 @app.route("/about")
 def about():
-    body = (
+    body = Markup(
         "<h2>About this project</h2>"
         "<p><b>Project:</b> Deploy a Web App to Azure App Service</p>"
-        "<p><b>Students:</b> Rahman Md Mahbub, "
-        "Abjabborov Hojimurod Utkirbek ugli</p>"
+        "<p><b>Student:</b> Rahman Md Mahbub (202412264)</p>"
+        "<p><b>University:</b> Woosong University</p>"
         "<p><b>Stack:</b> Python, Flask, Gunicorn, GitHub, Azure App Service (Linux, Free F1)</p>"
     )
     return render_template_string(PAGE, title="About", body=body)
@@ -72,14 +76,14 @@ def health():
 
 @app.errorhandler(404)
 def not_found(error):
-    body = "<h2>404 - Page not found</h2><p><a href='/'>Return to the homepage</a></p>"
+    body = Markup("<h2>404 - Page not found</h2><p><a href='/'>Return to the homepage</a></p>")
     return render_template_string(PAGE, title="Not found", body=body), 404
 
 
 @app.errorhandler(500)
 def server_error(error):
     logger.exception("Unhandled server error: %s", error)
-    body = "<h2>500 - Something went wrong</h2><p>Please try again later.</p>"
+    body = Markup("<h2>500 - Something went wrong</h2><p>Please try again later.</p>")
     return render_template_string(PAGE, title="Server error", body=body), 500
 
 
